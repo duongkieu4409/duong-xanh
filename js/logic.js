@@ -7,7 +7,7 @@ export const tenGon = s => (s || '').normalize('NFKC').replace(/[(（].*?[)）]/
 
 const HANG = { 'Osaka Metro': ['Osaka Metro'], JR: ['JR'], '阪急電鉄': ['Hankyu'], '阪神電気鉄道': ['Hanshin'], '京阪電気鉄道': ['Keihan'], '近畿日本鉄道': ['Kintetsu'], '南海電気鉄道': ['Nankai'], '大阪モノレール': ['Osaka Monorail'], '阪堺電気軌道': ['Hankai'], '水間鉄道': ['Mizuma'], '能勢電鉄': ['Nose'], '山陽電気鉄道': ['Sanyo'], '北大阪急行電鉄': ['Kita-Osaka Kyuko'] };
 const TAU_VE = /(特急|はるか|くろしお|サンダーバード|らくラク|こうのとり|きのさき|はしだて|まいづる|はまかぜ|スーパーはくと|ラピート|サザン|こうや|りんかん|泉北ライナー|ひのとり|しまかぜ|アーバン|プレミアムカー|ライナー|びわこエクスプレス)/;
-const TAU_NHANH = /(新快速|[^\sＱA-Z]{0,4}快速|快速急行|区間急行|準急行?|急行)/;
+const TAU_NHANH = /(新快速|[^\sＱA-Z()]{0,4}快速|快速急行|区間急行|準急行?|急行)/;
 
 export function taoKho(raw) {
   const line = {}, theoGa = {};
@@ -54,6 +54,9 @@ export function chiaLine(kho, ids, hangTau, huong) {
 export function kieuTau(kho, ids, ten, hangTau, loai) {
   const n = (ten || '').normalize('NFKC'), coTen = /[^\d\s]/.test(n) ? n : '';
   if (loai === 101) return { k: 't', ten: ('新幹線 ' + coTen).trim(), sk: true };
+  // 特急 của các hãng này đi bằng vé thường, trừ tàu ライナー
+  const mien = /阪急|阪神|京阪|山陽|能勢/.test(hangTau || '') && !/ライナー/.test(coTen);
+  if (mien && (loai === 102 || loai === 103 || /特急/.test(coTen))) return { k: 'n', ten: (coTen.match(/[^\s\d()A-Z]{0,4}特急/) || ['特急'])[0] };
   if (loai === 102 || loai === 103) return { k: 't', ten: coTen || '特急' };
   if (TAU_VE.test(coTen)) return { k: 't', ten: coTen.replace(/\s+/g, ' ') };
   let bo = 0;
@@ -88,7 +91,7 @@ export function docChang(kho, leg) {
   const jt = l?.hang === 'JR' && kieu.k === 't', san = !l ? [] : /ラピート|rapi/i.test(kieu.ten) && dung[0].ja === '難波' ? [9]
     : jt && ids[0] === '2796' && /はるか|くろしお/.test(kieu.ten) && ids.includes('2993') ? [21] : chonSan(kho.san[khoa], kieu.k, batDau, l.hang);
   return {
-    loai: 'tau', tu, den, dung, doan, line: l, chieu: d0.c, kieu, hang: l?.hang || leg.agencyName || '', huong: tenGon(leg.headsign), cuoiId: maGa(leg.tripTo?.stopId),
+    loai: 'tau', batDau, tu, den, dung, doan, line: l, chieu: d0.c, kieu, hang: l?.hang || leg.agencyName || '', huong: tenGon(leg.headsign), cuoiId: maGa(leg.tripTo?.stopId),
     san, sanNguoc: l && !jt ? chonSan(kho.san[`${ids[0]}|${l.id}|${-d0.c}`], l.hang === 'JR' ? 'n' : 'd', false, l.hang) : [],
     bienNguoc: l && kho.bien[`${ids[0]}|${l.id}|${-d0.c}`] || '', bien: l && !jt && kho.bien[khoa] || '',
     sanToi: kc ? chonSan(kho.san[kc], kieu.k, false, cuoi.l.hang) : [], tripId: leg.tripId, stopId: leg.from.stopId, hinh: leg.legGeometry, mau: l?.mau || (leg.routeColor ? '#' + leg.routeColor : '#5f6368'),
@@ -131,6 +134,13 @@ export function diKip(c, a, b) {
 }
 // tên loại tàu như trên bảng ở ga
 export const tenLoai = (k, hang, line) => k.ten || (/Metro|Monorail|Hankai|Kita-Osaka/.test(hang) ? (k.k === 'd' ? '' : 'Tàu nhanh') : k.k === 'd' ? (line?.id === 'NKK' ? '各停' : '普通') : hang === 'JR' ? '快速' : 'Tàu nhanh');
+// Chặng ngắn chỉ thấy vài ga nên có thể tưởng tàu nhanh là tàu dừng mọi ga. Bảng giờ có đủ ga, lấy theo bảng.
+export function theoBang(kho, x, bang) {
+  const r = bang.find(q => q.id === x.tripId); if (!r || !x.line) return false;
+  const doi = r.kieu.k !== x.kieu.k || r.kieu.ten !== x.kieu.ten;
+  if (doi) { x.kieu = r.kieu; if (r.kieu.k !== 't') x.san = chonSan(kho.san[`${x.dung[0].id}|${x.line.id}|${x.chieu}`], r.kieu.k, x.batDau, x.line.hang); }
+  return doi;
+}
 export const bienLine = b => b.kieu?.sk ? '新幹線' : !b.line ? b.huong : b.line.hang === 'JR' ? 'JR線' : { Hankyu: '阪急線', Hanshin: '阪神線', Keihan: '京阪線', Kintetsu: '近鉄線', Nankai: '南海線' }[b.line.hang] || b.line.ja;
 
 // Tàu đi Kansai / Wakayama nối chung tới Hineno rồi tách. Trả về nhóm toa cần lên.

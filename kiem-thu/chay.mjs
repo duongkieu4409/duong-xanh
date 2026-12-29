@@ -35,5 +35,6 @@ console.log('chặng không rõ line:', xau); assert.equal(xau, 0);
   a.equal(L.chiaLine(k, [id('天王寺', 'JR'), id('新今宮', 'JR')], 'JR', 'JR難波')[0].l.id, 'JQ');
   a.ok(L.met(L.ga(k, id('今里', 'Kintetsu')), L.ga(k, id('今里', 'Osaka Metro'))) > 500);
   a.equal(L.tenLoai({ k: 'd' }, 'JR'), '普通'); a.equal(L.tenLoai({ k: 'd' }, 'Osaka Metro'), '');
+  a.equal(L.kieuTau(k, [], '特急', '阪急電鉄', 103).k, 'n'); a.equal(L.kieuTau(k, [], '', '近畿日本鉄道', 103).k, 't'); a.equal(L.kieuTau(k, [], 'のぞみ1号', 'JR', 101).sk, true); a.equal(L.kieuTau(k, [], 'Ａ(新快速)', 'JR').ten, '新快速');
   console.log('các chỗ từng sai: đạt');
 }

@@ -131,7 +131,7 @@ async function tim(trang) {
     if (L.met(a, b) < 60) throw new Error('Nơi đi và nơi đến đang giống nhau. Hãy đổi một trong hai.');
     const r = await N.timDuong(a, b, { luc: S.luc === 'bay' ? Date.now() : Date.parse(S.t), den: S.luc === 'den', trang }, d.signal);
     if (d.signal.aborted) return;
-    const moi = (r.itineraries || []).filter(x => x.legs.some(g => g.mode !== 'WALK')).map(x => { const c = L.docChuyen(kho, x); c.a = a; c.b = b; c.den_ = S.den; c.tu_ = S.tu; return c; }).filter(c => L.diKip(c, a, b));
+    const moi = (r.itineraries || []).filter(x => x.legs.some(g => g.mode !== 'WALK')).map(x => { const c = L.docChuyen(kho, x); c.a = a; c.b = b; c.den_ = S.den; c.tu_ = S.tu; return c; }).filter(c => L.diKip(c, a, b) && (S.luc !== 'den' || Date.parse(S.t) < Date.now() || c.tu > Date.now() - 6e4));
     const cu = trang ? S.kq.ds : [], tat = [...cu, ...moi.filter(x => !cu.some(y => y.tu === x.tu && y.den === x.den && y.chang.length === x.chang.length))].sort((x, y) => x.den - y.den || y.tu - x.tu);
     if (S.luc === 'den') tat.sort((x, y) => y.tu - x.tu);
     const bo = (r.direct || [])[0];
@@ -196,7 +196,7 @@ function veChang(c, tt) {
 function gaKhac(c, x, dau) {
   const p = dau ? c.tu_ : c.den_, g = x.dung[dau ? 0 : x.dung.length - 1]; if (p?.loai !== 'ga' || L.maGa(p.id) === g.id) return '';
   if (c.chang[dau ? 0 : c.chang.length - 1] !== x && c.chang[dau ? 1 : c.chang.length - 2] !== x) return '';
-  const m = L.met(p, g); return `<div class="p mt">${dau ? 'Lên tàu' : 'Tàu tới'} ở ga ${tenGa(g)} của ${e(x.hang)}${m > 30 ? `, cách ga bạn chọn khoảng ${xa(m)}` : ''}. Đi theo biển <span class="vv">${e(dau ? L.bienLine(x) : L.tenGon(p.ja))}</span></div>`;
+  const m = L.met(p, g); return `<div class="p mt">${dau ? 'Lên tàu' : 'Tàu tới'} ở ga ${tenGa(g)} của ${e(x.hang)}${m > 30 ? `, cách ga bạn chọn khoảng ${xa(m)}${dau ? `, đi bộ chừng ${Math.ceil(m * 1.3 / 70) + 1} phút, nhớ tới sớm` : ''}` : ''}. Đi theo biển <span class="vv">${e(dau ? L.bienLine(x) : L.tenGon(p.ja))}</span></div>`;
 }
 function veTau(c, x, i, tt, dangDi) {
   const m = `--m:${x.mau}`, dau = x.dung[0], cuoi = x.dung[x.dung.length - 1], soGa = x.dung.length - 1, tren = tt?.pha === 'tren'; let s = '';
@@ -208,9 +208,9 @@ function veTau(c, x, i, tt, dangDi) {
   } else {
     const dl = x.kieu.k === 'd', sau = c.chang[i + 1];
     s += `<div class="d" style="${m};--t:${x.ngoiYen ? 0 : 18}px">${tt ? cham : kh}<div class="n"><div class="h"><span class="ga">${tenGa(dau)}</span>${x.ngoiYen ? '<span class="san xg">Ngồi yên</span>' : san(x.san)}<span class="g dam">${gio(dau.di)}</span></div>
-      <div class="mt">${nhanTau(x)}${L.tenLoai(x.kieu, x.hang, x.line) ? ` <span class="l ${x.kieu.k}">${e(L.tenLoai(x.kieu, x.hang, x.line))}</span>` : ''} <span>${x.line?.vong && x.bien && !x.bien.includes(x.huong) ? `đi vòng qua ${coLa(x.bien.split('・')[0])}, ga cuối ${e(x.huong)}` : `đi ${coLa(x.huong)}`}</span></div>
+      <div class="mt">${nhanTau(x)}${L.tenLoai(x.kieu, x.hang, x.line) && (x.bang || x.kieu.k !== 'd') ? ` <span class="l ${x.kieu.k}">${e(L.tenLoai(x.kieu, x.hang, x.line))}</span>` : ''} <span>${x.line?.vong && x.bien && !x.bien.includes(x.huong) ? `đi vòng qua ${coLa(x.bien.split('・')[0])}, ga cuối ${e(x.huong)}` : `đi ${coLa(x.huong)}`}</span></div>
       ${x.ngoiYen ? '<div class="p mt">Tàu đổi tên, không phải xuống</div>' : x.bien ? `<div class="p mt">Biển ghi ${e(x.bien)} 方面${la1(x.bien) ? ` (${e(la1(x.bien))})` : ''}</div>` : ''}${!x.san.length && !x.ngoiYen ? '<div class="p mt">Chưa chắc sân số mấy, xem bảng ở ga</div>' : ''}${x.line?.hang === 'JR' && x.san.length > 1 && !x.ngoiYen ? '<div class="p mt">JR đổi sân theo từng chuyến, nhìn bảng ở ga để biết đúng sân</div>' : ''}
-      ${x.kieu.k === 't' ? sai(x.kieu.sk ? 'Tàu Shinkansen, phải mua vé riêng và đi qua cổng 新幹線' : 'Tàu 特急, phải mua thêm vé 特急券') : ''}${gaKhac(c, x, true)}${dangDi && !x.ngoiYen && x.san.length && x.sanNguoc.length && !x.san.some(k => x.sanNguoc.includes(k)) ? sai(`Đừng ra ${L.chuSan(x.sanNguoc).toLowerCase()}${x.bienNguoc ? `, tàu đi ${e(x.bienNguoc)}` : ', tàu đi chiều ngược lại'}`) : ''}<div data-them="${i}">${x.them || ''}</div></div>
+      ${x.kieu.k === 't' ? sai(/サザン/.test(x.kieu.ten) ? 'Toa ghế đặt phải mua thêm vé, toa tự do (自由席) thì không' : x.kieu.sk ? 'Tàu Shinkansen, phải mua vé riêng và đi qua cổng 新幹線' : 'Tàu 特急, phải mua thêm vé 特急券') : ''}${gaKhac(c, x, true)}${dangDi && !x.ngoiYen && x.san.length && x.sanNguoc.length && !x.san.some(k => x.sanNguoc.includes(k)) ? sai(`Đừng ra ${L.chuSan(x.sanNguoc).toLowerCase()}${x.bienNguoc ? `, tàu đi ${e(x.bienNguoc)}` : ', tàu đi chiều ngược lại'}`) : ''}<div data-them="${i}">${x.them || ''}</div></div>
       <div class="n"><button class="mo-ra" data-bang="${i}" aria-expanded="${!!x.moBang}">${I.xuong(14)}Tàu nào dừng, chuyến cuối</button><div data-o="${i}">${x.moBang ? veBang(x) : ''}</div></div>
       <div class="n">${soGa > 1 ? `<button class="mo-ra" data-ga="${i}" aria-expanded="${!!x.moGa}">${I.xuong(14)}Đi ${soGa} ga (${phut(x.den - x.tu)})</button><div class="gas" ${x.moGa ? '' : 'hidden'}>${gaGiua(1, soGa)}</div>` : `<span class="p">Đi 1 ga (${phut(x.den - x.tu)})</span>`}</div></div>`;
   }
@@ -222,7 +222,7 @@ function veTau(c, x, i, tt, dangDi) {
 // ---------- bảng tàu sắp chạy và chuyến cuối
 async function taiBang(x) {
   if (x.bang) return x.bang;
-  const d = await N.bangGio(x.stopId, x.tu - 5 * 60000, 45); return x.bang = L.docBang(kho, d);
+  const d = await N.bangGio(x.stopId, x.tu - 5 * 60000, 45); x.bang = L.docBang(kho, d); L.theoBang(kho, x, x.bang); return x.bang;
 }
 async function taiCuoi(x) {
   if (x.cuoi) return x.cuoi;
@@ -258,11 +258,13 @@ async function moBang(x, i) {
   try { await taiBang(x); veLai(); await (mot ? taiCuoi(x) : taiHan(c, x)); } catch (l) { if (x.bang) { if (mot) x.cuoi = []; else x.han = { di: 0 }; } else x.loiBang = l.message; } veLai();
 }
 // tự kiểm hai việc hay sai: tàu tách đôi, và sắp hết tàu
+const veLaiChang = c => { const o = $('.to .cuon'); if (!o) return; const y = o.scrollTop; if (di?.c === c && location.hash.includes('m=di')) veDi(); else if (S.chon === c && location.hash.includes('m=ct')) o.innerHTML = veChang(c) + chanTrang(c); o.scrollTop = y; };
 async function kiemThem(c) {
   for (let i = 0; i < c.chang.length; i++) {
     const x = c.chang[i]; if (x.loai !== 'tau' || x.them !== undefined) continue; x.them = '';
     const h = +gio(x.tu).slice(0, 2), khuya = h >= 22 || h < 3, k = x.dung.findIndex(g => g.ja === '日根野');
     try {
+      if (x.kieu.k === 'd' && !x.kieu.ten && L.tenLoai(x.kieu, x.hang, x.line) && !x.ngoiYen) { await taiBang(x); veLaiChang(c); }
       if (k > 0 && k < x.dung.length - 1 && x.kieu.k !== 't') { const t = L.tachDoi(x, await taiBang(x)); if (t) x.them += sai(`Tàu tách đôi ở ${tenGa(t.ga)}. Đi ${e(t.toi)} thường là toa ${t.toa.join(' đến ')}, toa ${t.sai.join(' đến ')} đi ${e(t.kia)}. Đọc chữ trên cửa toa trước khi lên.`); }
       if (khuya && !tauCuoi(c, x)) { const m = await taiHan(c, x); if (m.di && x.tu >= m.di) x.them += sai('Đây là chuyến cuối (終電) còn kịp đổi tàu'); }
       else if (khuya) { const d = (await taiCuoi(x)).filter(q => q.di >= x.tu); if (d.length && d.length <= 2) x.them += sai(d.length === 1 ? `Đây là chuyến cuối (終電) đi thẳng tới ${tenGa(x.dung[x.dung.length - 1])}` : `Sau chuyến này chỉ còn 1 chuyến, lúc ${gio(d[1].di)}`); }
